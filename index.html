@@ -1,20 +1,398 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>API 站子收藏夹</title>
-<style>
-:root{--blue:#78bfff;--pink:#ff91bd;--ink:#39445e}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:36px 18px;font-family:system-ui,"Microsoft Yahei",sans-serif;color:var(--ink);background:linear-gradient(135deg,#eaf6ff,#fff0f7)}main{max-width:980px;margin:auto}header{text-align:center;padding:22px 0 28px}h1{font-size:clamp(30px,7vw,48px);margin:0 0 8px}header p{margin:0;color:#7d879c}.toolbar{display:flex;justify-content:flex-end;margin-bottom:14px}.btn{border:0;border-radius:12px;padding:11px 16px;background:linear-gradient(100deg,var(--blue),var(--pink));color:white;font-weight:700;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}.card,.admin{background:#ffffffdc;border:1px solid white;border-radius:20px;box-shadow:0 12px 32px #7181a31c}.card{padding:20px;position:relative;min-height:105px;transition:.2s}.card:hover{transform:translateY(-3px)}.card a{display:block;text-decoration:none;color:inherit}.card h2{font-size:18px;margin:0 0 8px;overflow-wrap:anywhere}.card p{font-size:13px;color:#8791a5;margin:0;overflow-wrap:anywhere}.actions{display:flex;gap:8px;margin-top:13px}.small{border:0;border-radius:9px;padding:7px 10px;cursor:pointer;background:#eaf4ff;color:#4777a8}.del{background:#ffe7f0;color:#b64d78}.empty{text-align:center;color:#8791a5;padding:42px 10px}.admin{padding:18px;margin-bottom:20px}.admin h2{margin:0 0 12px;font-size:18px}.form{display:grid;grid-template-columns:1fr 2fr auto;gap:10px}.form input{min-width:0;padding:12px;border:1px solid #dce4f2;border-radius:11px;font:inherit}.hidden{display:none}.note{font-size:13px;color:#79849a;margin:12px 0 0}.topline{display:flex;justify-content:space-between;align-items:center}.login{display:flex;gap:8px;flex-wrap:wrap}.login input{padding:10px;border:1px solid #dce4f2;border-radius:10px}.msg{font-size:13px;color:#bc4c78}@media(max-width:620px){.form{grid-template-columns:1fr}.login{display:grid;grid-template-columns:1fr}.toolbar{justify-content:stretch}.toolbar .btn{width:100%}}
-</style></head><body><main><header><h1>我的 API 站子</h1><p>把常用站点收好，想用的时候一键直达 ✦</p></header>
-<div class="toolbar"><button class="btn" id="manageBtn">管理入口</button></div>
-<section class="admin hidden" id="admin"><div class="topline"><h2>站点管理</h2><button class="small" id="closeBtn">收起</button></div><div id="loginBox" class="login"><input id="pw" type="password" placeholder="管理员密码"><button class="btn" id="loginBtn">登录</button><span class="msg" id="msg"></span></div><div id="editor" class="hidden"><form class="form" id="form"><input id="name" placeholder="站点名称" maxlength="60" required><input id="url" type="url" placeholder="https://example.com" required><button class="btn" id="submitBtn">添加站点</button></form><p class="note">首次使用请先设置管理员密码。访客可浏览；管理操作仅此浏览器本地保护。正式公开部署前请接入服务端认证与云数据库。</p></div></section>
-<section class="grid" id="list"></section></main>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API 站子收藏夹</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --border: #2a2d3e;
+      --accent: #7c6af7;
+      --accent-dim: #5a4fd6;
+      --text: #e2e4f0;
+      --muted: #7b7f96;
+      --danger: #e05c5c;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    header {
+      max-width: 760px;
+      margin: 0 auto 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text);
+    }
+
+    h1 span { color: var(--accent); }
+
+    #admin-toggle {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    #admin-toggle:hover { color: var(--text); border-color: var(--muted); }
+
+    /* ---- 登录面板 ---- */
+    #login-panel {
+      max-width: 360px;
+      margin: 0 auto 32px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+    #login-panel.open { display: flex; }
+
+    #login-panel h2 { font-size: 1rem; font-weight: 600; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 0.8rem; color: var(--muted); }
+    .field input, .field textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-size: 0.9rem;
+      padding: 9px 12px;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    .field input:focus, .field textarea:focus { border-color: var(--accent); }
+    .field textarea { resize: vertical; min-height: 72px; }
+
+    .char-hint { font-size: 0.72rem; color: var(--muted); text-align: right; }
+
+    .btn {
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 10px 20px;
+      transition: opacity 0.15s, background 0.15s;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-dim); }
+    .btn-danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); font-size: 0.75rem; padding: 5px 10px; }
+    .btn-danger:hover:not(:disabled) { background: var(--danger); color: #fff; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .btn-ghost:hover:not(:disabled) { border-color: var(--muted); color: var(--text); }
+
+    #login-err { font-size: 0.8rem; color: var(--danger); display: none; }
+
+    /* ---- 管理面板 ---- */
+    #admin-panel {
+      max-width: 760px;
+      margin: 0 auto 32px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    #admin-panel.open { display: flex; }
+
+    #admin-panel h2 { font-size: 1rem; font-weight: 600; color: var(--accent); }
+
+    .add-form { display: flex; flex-direction: column; gap: 12px; }
+    .add-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 520px) { .add-form-row { grid-template-columns: 1fr; } }
+
+    #add-err { font-size: 0.8rem; color: var(--danger); display: none; }
+    #add-ok  { font-size: 0.8rem; color: #5ecf8e; display: none; }
+
+    .admin-footer { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    /* ---- 卡片列表 ---- */
+    #grid {
+      max-width: 760px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.12s;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+    .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+
+    .card-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .card-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.55;
+      word-break: break-word;
+      flex: 1;
+    }
+
+    .card-delete {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: none;
+    }
+    .admin-mode .card-delete { display: block; }
+
+    /* ---- 空态 / 加载 ---- */
+    #status {
+      max-width: 760px;
+      margin: 24px auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>API <span>站子</span>收藏夹</h1>
+  <button id="admin-toggle">管理</button>
+</header>
+
+<!-- 登录面板 -->
+<div id="login-panel">
+  <h2>管理员登录</h2>
+  <div class="field">
+    <label>邮箱</label>
+    <input id="login-email" type="email" placeholder="admin@example.com" autocomplete="username" />
+  </div>
+  <div class="field">
+    <label>密码</label>
+    <input id="login-pwd" type="password" autocomplete="current-password" />
+  </div>
+  <div id="login-err"></div>
+  <button class="btn btn-primary" id="login-btn">登录</button>
+</div>
+
+<!-- 管理面板（登录后显示） -->
+<div id="admin-panel">
+  <h2>✦ 管理模式</h2>
+  <div class="add-form">
+    <div class="add-form-row">
+      <div class="field">
+        <label>站点名称（60字内）</label>
+        <input id="f-name" type="text" maxlength="60" placeholder="Hugging Face" />
+      </div>
+      <div class="field">
+        <label>网址</label>
+        <input id="f-url" type="url" placeholder="https://huggingface.co" />
+      </div>
+    </div>
+    <div class="field">
+      <label>简介（180字内）</label>
+      <textarea id="f-desc" maxlength="180" placeholder="机器学习模型与数据集平台，AI 界的 GitHub。"></textarea>
+      <div class="char-hint"><span id="desc-count">0</span> / 180</div>
+    </div>
+    <div id="add-err"></div>
+    <div id="add-ok">添加成功 ✓</div>
+    <div class="admin-footer">
+      <button class="btn btn-primary" id="add-btn">添加站点</button>
+      <button class="btn btn-ghost" id="logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
+
+<div id="status">加载中…</div>
+<div id="grid"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const STORE='api-station-sites-v1', PASS='api-station-admin-hash-v1';let sites=JSON.parse(localStorage.getItem(STORE)||'[]'),authed=false,editing=-1;
-const $=s=>document.querySelector(s), admin=$('#admin');
-function save(){localStorage.setItem(STORE,JSON.stringify(sites));render()}
-function render(){const list=$('#list');list.replaceChildren();if(!sites.length){let d=document.createElement('div');d.className='empty';d.textContent='还没有站点，登录管理后添加吧～';list.append(d);return}sites.forEach((x,i)=>{let c=document.createElement('article');c.className='card';let a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';let h=document.createElement('h2');h.textContent=x.name;let p=document.createElement('p');p.textContent=x.url;a.append(h,p);c.append(a);if(authed){let row=document.createElement('div');row.className='actions';let e=document.createElement('button');e.className='small';e.textContent='编辑';e.onclick=()=>{editing=i;$('#name').value=x.name;$('#url').value=x.url;$('#submitBtn').textContent='保存修改';window.scrollTo({top:0,behavior:'smooth'})};let d=document.createElement('button');d.className='small del';d.textContent='删除';d.onclick=()=>{if(confirm('确定删除这个站点吗？')){sites.splice(i,1);save()}};row.append(e,d);c.append(row)}list.append(c)})}
-const enc=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))).map(b=>b.toString(16).padStart(2,'0')).join('');
-$('#manageBtn').onclick=()=>admin.classList.toggle('hidden');$('#closeBtn').onclick=()=>admin.classList.add('hidden');
-$('#loginBtn').onclick=async()=>{let v=$('#pw').value;if(!v)return;let old=localStorage.getItem(PASS);if(!old){if(v.length<8){$('#msg').textContent='密码至少 8 位';return}localStorage.setItem(PASS,await enc(v));old=localStorage.getItem(PASS);$('#msg').textContent='密码已设置；本机演示模式登录成功'}else if(await enc(v)!==old){$('#msg').textContent='密码不对';return}else $('#msg').textContent='登录成功';authed=true;$('#loginBox').classList.add('hidden');$('#editor').classList.remove('hidden');render()};
-$('#form').onsubmit=e=>{e.preventDefault();if(!authed)return;let item={name:$('#name').value.trim(),url:$('#url').value.trim()};if(!/^https?:\/\//i.test(item.url)){alert('网址需要以 http:// 或 https:// 开头');return}if(editing<0)sites.unshift(item);else sites[editing]=item;editing=-1;$('#form').reset();$('#submitBtn').textContent='添加站点';save()};render();
-</script></body></html>
+  const SUPABASE_URL = 'https://apdbcgudtdewphedsgtt.supabase.co';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFwZGJjZ3VkdGRld3BoZWRzZ3R0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MzA2NzYsImV4cCI6MjExMjMwNjY3Nn0.HdsUEqWqufEwewesVEkSdbzDlzaG4BTl57m6pOGL7Hw';
+
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // DOM refs
+  const $toggle    = document.getElementById('admin-toggle');
+  const $loginPanel= document.getElementById('login-panel');
+  const $adminPanel= document.getElementById('admin-panel');
+  const $grid      = document.getElementById('grid');
+  const $status    = document.getElementById('status');
+  const $loginEmail= document.getElementById('login-email');
+  const $loginPwd  = document.getElementById('login-pwd');
+  const $loginBtn  = document.getElementById('login-btn');
+  const $loginErr  = document.getElementById('login-err');
+  const $fName     = document.getElementById('f-name');
+  const $fUrl      = document.getElementById('f-url');
+  const $fDesc     = document.getElementById('f-desc');
+  const $descCount = document.getElementById('desc-count');
+  const $addBtn    = document.getElementById('add-btn');
+  const $addErr    = document.getElementById('add-err');
+  const $addOk     = document.getElementById('add-ok');
+  const $logoutBtn = document.getElementById('logout-btn');
+
+  let isAdmin = false;
+  let sites = [];
+
+  // ---- 加载站点 ----
+  async function loadSites() {
+    $status.textContent = '加载中…';
+    $grid.innerHTML = '';
+    const { data, error } = await sb.from('sites').select('*').order('created_at', { ascending: false });
+    if (error) { $status.textContent = '加载失败，请刷新重试。'; return; }
+    sites = data || [];
+    renderGrid();
+  }
+
+  function renderGrid() {
+    $grid.innerHTML = '';
+    if (sites.length === 0) { $status.textContent = '还没有任何站点。'; return; }
+    $status.textContent = '';
+    if (isAdmin) $grid.classList.add('admin-mode');
+    else $grid.classList.remove('admin-mode');
+
+    sites.forEach(site => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-name">${esc(site.name)}</div>
+        <div class="card-desc">${esc(site.description) || '<span style="opacity:.4">暂无简介</span>'}</div>
+        <button class="btn btn-danger card-delete" data-id="${site.id}">删除</button>
+      `;
+      card.addEventListener('click', e => {
+        if (e.target.closest('.card-delete')) return;
+        window.open(site.url, '_blank', 'noopener,noreferrer');
+      });
+      card.querySelector('.card-delete')?.addEventListener('click', () => deleteSite(site.id));
+      $grid.appendChild(card);
+    });
+  }
+
+  function esc(str) {
+    return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'"');
+  }
+
+  // ---- 管理员登录 / 登出 ----
+  $toggle.addEventListener('click', () => {
+    if (isAdmin) return; // 已登录时 toggle 无效，用 logout 退出
+    $loginPanel.classList.toggle('open');
+  });
+
+  $loginBtn.addEventListener('click', async () => {
+    const email = $loginEmail.value.trim();
+    const pwd   = $loginPwd.value;
+    if (!email || !pwd) { showErr($loginErr, '请填写邮箱和密码'); return; }
+    $loginBtn.disabled = true;
+    $loginErr.style.display = 'none';
+    const { error } = await sb.auth.signInWithPassword({ email, password: pwd });
+    $loginBtn.disabled = false;
+    if (error) { showErr($loginErr, '登录失败：' + error.message); return; }
+    onLogin();
+  });
+
+  $loginPwd.addEventListener('keydown', e => { if (e.key === 'Enter') $loginBtn.click(); });
+
+  $logoutBtn.addEventListener('click', async () => {
+    await sb.auth.signOut();
+    onLogout();
+  });
+
+  function onLogin() {
+    isAdmin = true;
+    $loginPanel.classList.remove('open');
+    $adminPanel.classList.add('open');
+    $toggle.textContent = '已登录';
+    $toggle.style.color = 'var(--accent)';
+    renderGrid();
+  }
+
+  function onLogout() {
+    isAdmin = false;
+    $adminPanel.classList.remove('open');
+    $toggle.textContent = '管理';
+    $toggle.style.color = '';
+    renderGrid();
+  }
+
+  // ---- 添加站点 ----
+  $fDesc.addEventListener('input', () => { $descCount.textContent = $fDesc.value.length; });
+
+  $addBtn.addEventListener('click', async () => {
+    const name = $fName.value.trim();
+    const url  = $fUrl.value.trim();
+    const desc = $fDesc.value.trim();
+    $addErr.style.display = 'none';
+    $addOk.style.display = 'none';
+    if (!name) { showErr($addErr, '站点名称不能为空'); return; }
+    if (!url || !/^https?:\/\//i.test(url)) { showErr($addErr, '请填写以 http(s):// 开头的网址'); return; }
+    $addBtn.disabled = true;
+    const { error } = await sb.from('sites').insert([{ name, url, description: desc }]);
+    $addBtn.disabled = false;
+    if (error) { showErr($addErr, '添加失败：' + error.message); return; }
+    $addOk.style.display = 'block';
+    $fName.value = ''; $fUrl.value = ''; $fDesc.value = ''; $descCount.textContent = '0';
+    loadSites();
+  });
+
+  // ---- 删除站点 ----
+  async function deleteSite(id) {
+    if (!confirm('确定删除这个站点？')) return;
+    const { error } = await sb.from('sites').delete().eq('id', id);
+    if (error) { alert('删除失败：' + error.message); return; }
+    loadSites();
+  }
+
+  function showErr(el, msg) {
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  // ---- 初始化：恢复登录态 ----
+  sb.auth.getSession().then(({ data }) => {
+    if (data.session) onLogin();
+    loadSites();
+  });
+</script>
+</body>
+</html>
